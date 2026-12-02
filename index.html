@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Budget List</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 15px;min-height:100vh;background:#11151f;color:#f4f6fb;font:16px system-ui,sans-serif}
+  main{max-width:650px;margin:auto}
+  h1{margin:0;font-size:30px}
+  .muted{color:#9ca7b8;margin:5px 0 20px}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+  .box,.panel{background:#1b2230;border:1px solid #30394b;border-radius:14px;padding:14px}
+  .box small{display:block;color:#aab4c4;font-size:12px}
+  .box strong{display:block;margin-top:6px;font-size:clamp(15px,4vw,21px);overflow-wrap:anywhere}
+  .green{color:#48d6a0}.red{color:#ff7885}
+  .panel{margin-bottom:14px}
+  h2{font-size:18px;margin:0 0 12px}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  label{display:block;color:#aab4c4;font-size:13px;margin-bottom:5px}
+  input,select,button{width:100%;padding:11px;border-radius:9px;border:1px solid #414c60;background:#111722;color:#f4f6fb;font:inherit;min-height:43px}
+  button{background:#91a2ff;color:#111827;border:0;font-weight:700;cursor:pointer}
+  .full{grid-column:1/-1}
+  .switch{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .switch button{background:#30394b;color:#fff;border:1px solid #465168}
+  .switch button.selected.income{background:#153c32;color:#48d6a0;border-color:#48d6a0}
+  .switch button.selected.expense{background:#452630;color:#ff7885;border-color:#ff7885}
+  .list-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .list-head h2{margin:0}
+  .clear{width:auto;min-height:34px;padding:6px 10px;background:#30394b;color:#fff;font-size:13px}
+  ul{padding:0;margin:10px 0 0;list-style:none}
+  li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #30394b}
+  .item-name{font-weight:650;overflow-wrap:anywhere}
+  .item-meta{font-size:12px;color:#9ca7b8}
+  .item-right{display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .amount{font-weight:700}
+  .delete{width:32px;min-height:32px;padding:0;background:#30394b;color:#ff9aa3}
+  .empty{text-align:center;color:#9ca7b8;padding:22px 5px}
+  .hint{text-align:center;color:#8994a6;font-size:12px}
+  @media(max-width:480px){.summary{gap:6px}.box{padding:10px}form{grid-template-columns:1fr}.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<main>
+  <h1>My Budget</h1>
+  <p class="muted">A simple list of money coming in and going out.</p>
+
+  <section class="summary">
+    <div class="box"><small>Money left</small><strong id="balance">0.00 EGP</strong></div>
+    <div class="box"><small>Total income</small><strong id="income" class="green">0.00 EGP</strong></div>
+    <div class="box"><small>Total expenses</small><strong id="expenses" class="red">0.00 EGP</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2>Add to your budget</h2>
+    <form id="form">
+      <div class="full switch">
+        <button type="button" id="incomeBtn" class="selected income">＋ Income</button>
+        <button type="button" id="expenseBtn" class="expense">− Expense</button>
+      </div>
+      <div>
+        <label for="name">Item</label>
+        <input id="name" maxlength="60" placeholder="e.g. Pocket money" required>
+      </div>
+      <div>
+        <label for="amount">Amount</label>
+        <input id="amount" type="number" min="0.01" step="0.01" placeholder="e.g. 100" required>
+      </div>
+      <div class="full">
+        <label for="currency">Currency</label>
+        <select id="currency">
+          <option>EGP</option><option>USD</option><option>SAR</option><option>EUR</option><option>GBP</option>
+        </select>
+      </div>
+      <button class="full" type="submit">Add to list</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="list-head">
+      <h2>Budget list</h2>
+      <button type="button" class="clear" id="clear">Clear list</button>
+    </div>
+    <ul id="list"><li class="empty">Your budget list is empty.</li></ul>
+  </section>
+  <p class="hint">Your budget is saved in this browser on this device.</p>
+</main>
+<script>
+(() => {
+  const KEY='simple-budget-list-v1';
+  let items=[];
+  try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch{items=[]}
+  let kind='income';
+  const $=id=>document.getElementById(id);
+  const currency=()=>$('currency').value;
+  const format=n=>new Intl.NumberFormat(undefined,{style:'currency',currency:currency(),minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+  const save=()=>localStorage.setItem(KEY,JSON.stringify(items));
+  function setKind(k){
+    kind=k;
+    $('incomeBtn').classList.toggle('selected',k==='income');
+    $('expenseBtn').classList.toggle('selected',k==='expense');
+  }
+  $('incomeBtn').onclick=()=>setKind('income');
+  $('expenseBtn').onclick=()=>setKind('expense');
+
+  function render(){
+    const selected=items.filter(x=>x.currency===currency());
+    const inc=selected.filter(x=>x.kind==='income').reduce((s,x)=>s+x.amount,0);
+    const exp=selected.filter(x=>x.kind==='expense').reduce((s,x)=>s+x.amount,0);
+    $('balance').textContent=format(inc-exp);
+    $('balance').className=inc-exp>0?'green':inc-exp<0?'red':'';
+    $('income').textContent=format(inc);
+    $('expenses').textContent=format(exp);
+    const list=$('list');list.replaceChildren();
+    if(!selected.length){const li=document.createElement('li');li.className='empty';li.textContent='No items in '+currency()+'.';list.append(li);return}
+    selected.forEach(x=>{
+      const li=document.createElement('li');
+      const left=document.createElement('div');
+      const name=document.createElement('div');name.className='item-name';name.textContent=x.name;
+      const meta=document.createElement('div');meta.className='item-meta';meta.textContent=x.kind==='income'?'Income':'Expense';
+      left.append(name,meta);
+      const right=document.createElement('div');right.className='item-right';
+      const amount=document.createElement('span');amount.className='amount '+(x.kind==='income'?'green':'red');
+      amount.textContent=(x.kind==='income'?'+':'−')+format(x.amount);
+      const del=document.createElement('button');del.type='button';del.className='delete';del.textContent='×';del.setAttribute('aria-label','Delete '+x.name);
+      del.onclick=()=>{items=items.filter(y=>y.id!==x.id);save();render()};
+      right.append(amount,del);li.append(left,right);list.append(li);
+    });
+  }
+  $('form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const name=$('name').value.trim(),amount=Number($('amount').value);
+    if(!name||!Number.isFinite(amount)||amount<=0)return;
+    items.unshift({id:Date.now().toString()+Math.random(),name,amount,kind,currency:currency()});
+    save();$('form').reset();setKind('income');render();$('name').focus();
+  });
+  $('currency').addEventListener('change',render);
+  $('clear').onclick=()=>{
+    if(!items.length||!confirm('Clear your whole budget list?'))return;
+    items=[];save();render();
+  };
+  render();
+})();
+</script>
+</body>
+</html>
